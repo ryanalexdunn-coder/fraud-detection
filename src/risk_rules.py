@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Dict
 
+HIGH_RISK_MERCHANTS = {"gift_cards", "crypto"}
+
 
 def score_transaction(tx: Dict) -> int:
     """Return a simple fraud risk score from 0 to 100."""
@@ -40,6 +42,10 @@ def score_transaction(tx: Dict) -> int:
         score += 20
     elif tx["prior_chargebacks"] == 1:
         score += 5
+
+    # Gift cards and crypto are common ways to cash out stolen funds.
+    if tx.get("merchant_category") in HIGH_RISK_MERCHANTS:
+        score += 10
 
     return max(0, min(score, 100))
 

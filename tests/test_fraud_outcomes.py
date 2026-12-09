@@ -75,3 +75,14 @@ def test_every_risk_label_has_a_matching_action(scored):
 def test_summary_is_ranked_by_severity(scored, chargebacks):
     summary = summarize_results(scored, chargebacks)
     assert summary["risk_label"].tolist() == ["high", "medium", "low"]
+
+
+def test_all_confirmed_fraud_is_labeled_high(scored):
+    missed = scored[scored["is_fraud"] & (scored["risk_label"] != "high")]
+    assert missed.empty, f"Fraud not labeled high: {missed['transaction_id'].tolist()}"
+
+
+def test_gift_card_fraud_50008_is_now_high(scored):
+    row = scored.set_index("transaction_id").loc[50008]
+    assert row["risk_score"] == 60
+    assert row["risk_label"] == "high"

@@ -172,3 +172,20 @@ def test_medium_risk_goes_to_manual_review_not_blocked():
 def test_low_risk_is_approved_and_high_risk_is_reviewed():
     assert recommend_action("low") == "approve"
     assert recommend_action("high") == "priority review"
+
+
+# --- High-risk merchants (gift cards, crypto) ---------------------------------
+
+@pytest.mark.parametrize("merchant", ["gift_cards", "crypto"])
+def test_high_risk_merchant_adds_10_points(merchant):
+    assert score_with(merchant_category=merchant) == score_with(merchant_category="grocery") + 10
+
+
+def test_ordinary_merchant_adds_nothing():
+    assert score_with(merchant_category="grocery") == 0
+    assert score_with(merchant_category="travel") == 0
+
+
+def test_gift_card_purchase_alone_is_still_approved():
+    # A normal gift-card buyer with no other red flags should not be flagged.
+    assert label_risk(score_with(merchant_category="gift_cards")) == "low"
