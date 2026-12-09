@@ -7,7 +7,7 @@ That isolates each rule so a failure points straight at the broken rule.
 
 import pytest
 
-from risk_rules import label_risk, score_transaction
+from risk_rules import label_risk, recommend_action, score_transaction
 
 
 # A low-risk domestic purchase: safe device, small amount, normal activity,
@@ -161,3 +161,14 @@ def test_score_stays_between_0_and_100():
     }
     assert 0 <= score_transaction(worst) <= 100
     assert 0 <= score_transaction(CLEAN_TX) <= 100
+
+
+# --- Review policy: what happens to each label --------------------------------
+
+def test_medium_risk_goes_to_manual_review_not_blocked():
+    assert recommend_action("medium") == "manual review"
+
+
+def test_low_risk_is_approved_and_high_risk_is_reviewed():
+    assert recommend_action("low") == "approve"
+    assert recommend_action("high") == "priority review"

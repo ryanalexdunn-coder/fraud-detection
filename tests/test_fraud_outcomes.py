@@ -57,3 +57,21 @@ def test_high_risk_bucket_has_highest_chargeback_rate(scored, chargebacks):
     summary = summarize_results(scored, chargebacks).set_index("risk_label")
     assert "high" in summary.index, "No transactions labeled high at all"
     assert summary["chargeback_rate"].idxmax() == "high"
+
+
+def test_good_customers_in_medium_go_to_manual_review(scored):
+    # UK VIP travel bookings (50005, 50018) and the $560 purchase from an
+    # account with chargeback history (50017): reviewed by a person, not blocked.
+    flagged = scored.set_index("transaction_id").loc[[50005, 50018, 50017]]
+    assert (flagged["risk_label"] == "medium").all()
+    assert (flagged["action"] == "manual review").all()
+
+
+def test_every_risk_label_has_a_matching_action(scored):
+    expected = {"high": "priority review", "medium": "manual review", "low": "approve"}
+    assert (scored["risk_label"].map(expected) == scored["action"]).all()
+
+
+def test_summary_is_ranked_by_severity(scored, chargebacks):
+    summary = summarize_results(scored, chargebacks)
+    assert summary["risk_label"].tolist() == ["high", "medium", "low"]

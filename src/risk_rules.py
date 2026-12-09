@@ -50,3 +50,17 @@ def label_risk(score: int) -> str:
     if score >= 30:
         return "medium"
     return "low"
+
+
+# What the fraud team does with each risk label.
+# Medium-risk transactions go to a person for manual review rather than being
+# blocked, so good customers who look unusual are not turned away.
+RISK_ACTIONS = {
+    "high": "priority review",
+    "medium": "manual review",
+    "low": "approve",
+}
+
+
+def recommend_action(label: str) -> str:
+    return RISK_ACTIONS[label]
