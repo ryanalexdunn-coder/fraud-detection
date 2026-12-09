@@ -5,10 +5,11 @@ from pathlib import Path
 import pandas as pd
 
 from features import build_model_frame
-from risk_rules import label_risk, score_transaction
+from risk_rules import label_risk, recommend_action, score_transaction
 
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
 def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -24,6 +25,7 @@ def score_transactions(transactions: pd.DataFrame, accounts: pd.DataFrame) -> pd
         lambda row: score_transaction(row.to_dict()), axis=1
     )
     model_frame["risk_label"] = model_frame["risk_score"].apply(label_risk)
+    model_frame["action"] = model_frame["risk_label"].apply(recommend_action)
     return model_frame
 
 
@@ -35,7 +37,8 @@ def summarize_results(scored: pd.DataFrame, chargebacks: pd.DataFrame) -> pd.Dat
             total_amount_usd=("amount_usd", "sum"),
             avg_amount_usd=("amount_usd", "mean"),
         )
-        .sort_values("risk_label")
+        # Most severe first: high, medium, low.
+        .sort_values("risk_label", key=lambda labels: labels.map(SEVERITY_ORDER))
     )
 
     known_fraud = scored.merge(chargebacks[["transaction_id"]], on="transaction_id", how="left", indicator=True)
@@ -70,10 +73,19 @@ def main() -> None:
                 "prior_chargebacks",
                 "risk_score",
                 "risk_label",
+                "action",
             ]
         ]
         .sort_values(["risk_score", "amount_usd"], ascending=[False, False])
         .head(10)
+        .to_string(index=False)
+    )
+
+    review_queue = scored[scored["action"] != "approve"]
+    print(f"\nReview queue ({len(review_queue)} transactions)\n")
+    print(
+        review_queue[["transaction_id", "account_id", "amount_usd", "risk_score", "risk_label", "action"]]
+        .sort_values(["risk_score", "amount_usd"], ascending=[False, False])
         .to_string(index=False)
     )
 
